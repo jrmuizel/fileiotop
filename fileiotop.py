@@ -271,6 +271,21 @@ def unescape(s):
     return re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), s)
 
 
+def printable(s):
+    """Escape characters that could act on the terminal. File names and
+    mount points are chosen by unprivileged users but printed to root's
+    terminal: control characters (C0, C1 such as \\x9b CSI), and format
+    characters such as bidi overrides, are shown as escapes instead."""
+    def esc(c):
+        o = ord(c)
+        if o < 0x100:
+            return "\\x%02x" % o
+        if o < 0x10000:
+            return "\\u%04x" % o
+        return "\\U%08x" % o
+    return "".join(c if c.isprintable() else esc(c) for c in s)
+
+
 def read_mounts():
     """(major, minor) -> mount point, preferring mounts of the fs root."""
     mounts = {}
@@ -357,7 +372,8 @@ while True:
     items = sorted(counts.items(), key=sort_key, reverse=True)
     for k, v in items[:args.maxrows]:
         print("%-7d %-7d %-10d %-10d %s" % (v.reads, v.writes,
-              v.rbytes // 1024, v.wbytes // 1024, file_name(k, mounts)))
+              v.rbytes // 1024, v.wbytes // 1024,
+              printable(file_name(k, mounts))))
     if not args.cumulative:
         counts.clear()
 
